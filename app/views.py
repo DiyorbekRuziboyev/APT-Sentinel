@@ -11,6 +11,7 @@ import time
 import pandas as pd
 from flask import (Blueprint, abort, current_app, flash, g, jsonify, redirect, render_template,
                    request, send_file, session, url_for)
+from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 
@@ -96,7 +97,8 @@ def _load_user_and_csrf():
             flash("Sessiya muddati tugadi. Qayta kiring.", "warning")
         else:
             g.user = get_db().execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
-            if g.user is None:          # foydalanuvchi o'chirilgan
+            if g.user is None or session.get("pv") != g.user["password_hash"][-16:]:   # o'chirilgan yoki paroli o'zgargan
+                g.user = None
                 session.clear()
             else:
                 session["seen"] = now
@@ -184,7 +186,7 @@ def login():
         if ok:
             session.clear()
             now = time.time()
-            session.update(uid=u["id"], born=now, seen=now,
+            session.update(uid=u["id"], born=now, seen=now, pv=u["password_hash"][-16:],
                            default_pw=(u["username"], password) in DEFAULT_CREDENTIALS)
             _csrf_token()
             LOGIN_ATTEMPTS.pop(ip, None)
@@ -331,6 +333,8 @@ def analyses():
             _discard_upload(path)
             flash("Faylni o'qib bo'lmadi: CSV formati buzilgan yoki bo'sh.", "danger")
             return redirect(url_for("main.analyses"))
+        except HTTPException:
+            raise
         except Exception:
             _discard_upload(path)
             current_app.logger.exception("Tahlil xatosi")
@@ -489,6 +493,9 @@ def model_template():
 def iocs():
     db = get_db()
     if request.method == "POST":
+        # o'chirish va allowlist aniqlashni zaiflashtiradi - faqat administrator
+        if g.user["role"] != "admin" and (request.form.get("delete") or request.form.get("type", "").startswith("allow_")):
+            abort(403)
         if request.form.get("delete"):
             db.execute("DELETE FROM iocs WHERE id=?", (request.form["delete"],))
             audit(g.user["id"], "ioc_delete", request.form["delete"])
@@ -630,8 +637,10 @@ def profile():
             flash("Parol kamida 8 belgidan iborat bo'lib, harf va raqamlarni o'z ichiga olishi kerak.", "warning")
         else:
             db = get_db()
-            db.execute("UPDATE users SET password_hash=? WHERE id=?", (generate_password_hash(new), g.user["id"]))
+            new_hash = generate_password_hash(new)
+            db.execute("UPDATE users SET password_hash=? WHERE id=?", (new_hash, g.user["id"]))
             db.commit()
+            session["pv"] = new_hash[-16:]
             session["default_pw"] = False
             audit(g.user["id"], "password_change")
             flash("Parol muvaffaqiyatli o'zgartirildi.", "success")

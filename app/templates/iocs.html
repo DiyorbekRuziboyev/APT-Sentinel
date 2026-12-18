@@ -26,8 +26,8 @@
       <tr><td><span class="badge {{ 'st-resolved' if allow else 'sev-critical' }}">{{ ic('shield-check' if allow else ('fingerprint' if r.type == 'ja3' else ('globe' if 'domain' in r.type else 'server')), 12) }} {{ types.get(r.type, r.type) }}</span></td>
         <td class="mono small">{{ r.value }}</td><td class="small">{{ r.description }}</td>
         <td class="muted small">{{ r.source }}<div class="sub-line">{{ r.created_at }}</div></td>
-        <td class="right"><form method="post" data-confirm="Indikator o'chirilsinmi?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-          <button class="btn sm danger" type="submit" name="delete" value="{{ r.id }}" title="O'chirish" aria-label="O'chirish">{{ ic('trash', 14) }}</button></form></td></tr>
+        <td class="right">{% if g.user.role == 'admin' %}<form method="post" data-confirm="Indikator o'chirilsinmi?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <button class="btn sm danger" type="submit" name="delete" value="{{ r.id }}" title="O'chirish" aria-label="O'chirish">{{ ic('trash', 14) }}</button></form>{% endif %}</td></tr>
       {% endfor %}
       </tbody>
     </table>
@@ -39,7 +39,7 @@
   <form class="card" method="post">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     {% call m.card_head('plus', 'green', 'Yangi indikator') %}{% endcall %}
-    <div class="field"><label>Turi</label><select name="type">{% for k, v in types.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+    <div class="field"><label>Turi</label><select name="type">{% for k, v in types.items() if g.user.role == 'admin' or not k.startswith('allow') %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
     <div class="field"><label>Qiymat</label><input name="value" required placeholder="203.0.113.10, evil.example yoki JA3"></div>
     <div class="field"><label>Tavsif</label><input name="description" placeholder="APT guruhi C2 serveri"></div>
     <div class="field"><label>Manba</label><input name="source" placeholder="CERT, OSINT, ichki tekshiruv"></div>

@@ -154,11 +154,11 @@ class _Flow:
 def _packets(f):
     try:
         reader = dpkt.pcap.Reader(f)
-    except ValueError:
+    except (ValueError, dpkt.UnpackError):
         f.seek(0)
         try:
             reader = dpkt.pcapng.Reader(f)
-        except ValueError as e:
+        except (ValueError, dpkt.UnpackError) as e:
             raise PcapError("Fayl PCAP yoki PCAPNG formatida emas.") from e
     dl = reader.datalink()
     for ts, buf in reader:

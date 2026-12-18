@@ -251,6 +251,11 @@ def detect_exfil(df, th):
     return alerts
 
 
+def _domain_match(names, domain):
+    """Domenning o'zi yoki subdomeni (evilexample.com example.com ga mos emas)."""
+    return (names == domain) | names.str.endswith("." + domain)
+
+
 def apply_allowlist(df, iocs):
     """Ishonchli (allowlist) manzil va domenlarga tegishli oqimlarni tahlildan chiqarish."""
     allow_ip = {i["value"] for i in iocs or [] if i["type"] == "allow_ip"}
@@ -259,7 +264,8 @@ def apply_allowlist(df, iocs):
     if allow_dom:
         for col in ("dns_query", "tls_sni", "http_host"):
             v = df[col].astype(str).str.lower()
-            mask |= v.str.endswith(allow_dom) & (v != "")
+            for d in allow_dom:
+                mask |= _domain_match(v, d)
     return df[~mask], int(mask.sum())
 
 
@@ -291,7 +297,7 @@ def detect_ioc(df, iocs):
         matched = pd.Series("", index=df.index)
         for d in doms:
             for col in names:
-                m = names[col].str.endswith(d)
+                m = _domain_match(names[col], d)
                 matched[m & ~mask] = d
                 mask |= m
         for (src, dom), g in df[mask].assign(_m=matched[mask]).groupby(["src_ip", "_m"]):

@@ -79,7 +79,7 @@ app/
 scripts/prepare.py      datasetlar va modelni tayyorlash
 scripts/screenshots.py  sahifalar skrinshotlari
 scripts/make_demo_pcap.py  paketlar darajasidagi namunaviy APT ssenariysi (PCAP) generatori
-tests/                  46 ta avtomatik test (pytest)
+tests/                  53 ta avtomatik test (pytest)
 docs/                   pentest hisoboti, skrinshotlar
 ```
 

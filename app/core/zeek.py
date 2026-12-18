@@ -31,6 +31,8 @@ def read_conn_log(path) -> pd.DataFrame:
     if raw.startswith(b"#separator"):
         lines = raw.decode("utf-8", "replace").splitlines()
         sep = lines[0].split(" ", 1)[1].encode().decode("unicode_escape")
+        if len(sep) != 1:
+            raise ZeekError("Zeek jurnalidagi ajratgich noto'g'ri.")
         fields = next((l.split(sep)[1:] for l in lines if l.startswith("#fields")), None)
         if not fields:
             raise ZeekError("Zeek jurnalida #fields sarlavhasi topilmadi.")
