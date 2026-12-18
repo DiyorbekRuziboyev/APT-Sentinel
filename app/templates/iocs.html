@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m with context %}
+{% from '_icons.html' import ic %}
+{% block title %}Tahdid razvedkasi{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Tahdid razvedkasi</h1>
+  <p>Ma'lum zararli IP manzillar, domenlar va JA3 barmoq izlari (IoC) har bir tahlilda trafik bilan solishtiriladi. Ishonchli manzillar (allowlist) esa tahlildan chiqariladi.</p></div></div>
+
+{% set n_bad = rows|selectattr('type', 'in', ['ip', 'domain', 'ja3'])|list|length %}
+<div class="grid g-3">
+  {{ m.kpi('crosshair', 'red', 'Zararli indikatorlar', n_bad, 'IP, domen va JA3', 'ioc', 'critical') }}
+  {{ m.kpi('shield-check', 'green', 'Ishonchli manzillar', rows|length - n_bad, 'tahlildan chiqariladi', 'allow', 'ok') }}
+  {{ m.kpi('fingerprint', 'purple', 'JA3 barmoq izlari', rows|selectattr('type', 'equalto', 'ja3')|list|length, 'TLS klient imzolari', 'ja3') }}
+</div>
+
+<div class="grid g-21 mt">
+  <div class="card">
+    {% call m.card_head('database', 'blue', 'Indikatorlar ro\'yxati', rows|length ~ ' ta yozuv') %}{% endcall %}
+    {% if rows %}
+    <div class="table-wrap">
+    <table class="t">
+      <thead><tr><th>Turi</th><th>Qiymat</th><th>Tavsif</th><th>Manba</th><th></th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+      {% set allow = r.type.startswith('allow') %}
+      <tr><td><span class="badge {{ 'st-resolved' if allow else 'sev-critical' }}">{{ ic('shield-check' if allow else ('fingerprint' if r.type == 'ja3' else ('globe' if 'domain' in r.type else 'server')), 12) }} {{ types.get(r.type, r.type) }}</span></td>
+        <td class="mono small">{{ r.value }}</td><td class="small">{{ r.description }}</td>
+        <td class="muted small">{{ r.source }}<div class="sub-line">{{ r.created_at }}</div></td>
+        <td class="right"><form method="post" data-confirm="Indikator o'chirilsinmi?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <button class="btn sm danger" type="submit" name="delete" value="{{ r.id }}" title="O'chirish" aria-label="O'chirish">{{ ic('trash', 14) }}</button></form></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}
+    {% call m.empty('crosshair', "Indikatorlar yo'q", "O'ng tomondagi forma orqali qo'shing yoki ro'yxatni import qiling.") %}{% endcall %}
+    {% endif %}
+  </div>
+  <form class="card" method="post">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    {% call m.card_head('plus', 'green', 'Yangi indikator') %}{% endcall %}
+    <div class="field"><label>Turi</label><select name="type">{% for k, v in types.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+    <div class="field"><label>Qiymat</label><input name="value" required placeholder="203.0.113.10, evil.example yoki JA3"></div>
+    <div class="field"><label>Tavsif</label><input name="description" placeholder="APT guruhi C2 serveri"></div>
+    <div class="field"><label>Manba</label><input name="source" placeholder="CERT, OSINT, ichki tekshiruv"></div>
+    <p class="muted xs mt-s">Domen qo'shilsa, uning barcha subdomenlari ham hisobga olinadi (<span class="mono">example.com</span> → <span class="mono">a.example.com</span>).</p>
+    <button class="btn primary block mt" type="submit">{{ ic('plus') }} Qo'shish</button>
+  </form>
+</div>
+
+<form class="card mt" method="post" data-busy="Import qilinmoqda...">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  {% call m.card_head('upload', 'purple', 'Ommaviy import', 'Tahdid razvedkasi ro\'yxatlarini (feed) bir martada yuklash') %}{% endcall %}
+  <p class="muted small" style="margin-top:-6px;margin-bottom:12px">Har qatorda bitta indikator, turi avtomatik aniqlanadi. abuse.ch Feodo Tracker / SSLBL, URLhaus hostfile, URL'lar va <span class="mono">IP:port</span> formatlari qo'llab-quvvatlanadi. <span class="mono">#</span> bilan boshlangan qatorlar izoh hisoblanadi.</p>
+  <div class="form-row" style="grid-template-columns:minmax(0,1fr) 240px;align-items:start">
+    <textarea name="bulk" rows="6" class="mono" placeholder="# Feodo Tracker&#10;198.51.100.23&#10;203.0.113.66:443&#10;0.0.0.0 bad-domain.example&#10;https://evil.example/payload&#10;e7d705a3286e19ea42f587b344ee6865"></textarea>
+    <div><label>Manba</label><input name="source" placeholder="abuse.ch, CERT.uz, MISP"><button class="btn primary block mt" type="submit">{{ ic('upload') }} Import qilish</button></div>
+  </div>
+</form>
+{% endblock %}

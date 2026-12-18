@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m with context %}
+{% from '_icons.html' import ic, logo %}
+{% block title %}Tizim haqida{% endblock %}
+{% block content %}
+<div class="card" style="padding:28px;background:linear-gradient(135deg, var(--accent-soft), transparent 60%), var(--panel)">
+  <div class="flex" style="gap:18px;align-items:center">
+    {{ logo(64, 'about') }}
+    <div style="flex:1;min-width:240px">
+      <h1>APT-Sentinel</h1>
+      <p class="muted" style="margin-top:6px;max-width:720px">Tarmoq trafigini chuqur tahlil qilish orqali APT (Advanced Persistent Threat) hujumlarini aniqlash va oldini olish tizimi. Bitiruv malakaviy ishining amaliy qismi.</p>
+    </div>
+    <div class="flex"><span class="chip">{{ ic('layers', 13) }} v1.0</span><span class="chip">{{ ic('lock', 13) }} 35 avtotest</span></div>
+  </div>
+</div>
+
+<div class="card mt">
+  {% call m.card_head('network', 'blue', 'Ishlash tamoyili', "Trafik qanday qilib xulosaga aylanadi") %}{% endcall %}
+  <div class="steps" style="grid-template-columns:repeat(5,minmax(0,1fr))">
+    <div class="step"><div class="num">1</div><b>Qabul qilish</b><p>PCAP, Zeek conn.log yoki CSV fayl yuklanadi</p></div>
+    <div class="step"><div class="num">2</div><b>Chuqur tahlil</b><p>Oqimlar yig'iladi: DNS, TLS SNI, JA3, entropiya</p></div>
+    <div class="step"><div class="num">3</div><b>Aniqlash</b><p>9 ta qoida va 2 ta AI modeli tahdidlarni qidiradi</p></div>
+    <div class="step"><div class="num">4</div><b>Korrelyatsiya</b><p>Hodisalar xost bo'yicha Kill Chain zanjiriga bog'lanadi</p></div>
+    <div class="step"><div class="num">5</div><b>Javob</b><p>Xavf bali, tavsiyalar, firewall qoidalari, PDF</p></div>
+  </div>
+</div>
+
+<div class="grid g-3 mt">
+  <div class="card">{% call m.card_head('radar', 'cyan', 'Chuqur paket tahlili') %}{% endcall %}<p class="muted">Har bir oqimning statistik xususiyatlari va yuklama atributlari (DNS so'rovlari, TLS server nomi, JA3 barmoq izi, HTTP Host, entropiya) tekshiriladi.</p></div>
+  <div class="card">{% call m.card_head('sparkles', 'purple', "Sun'iy intellekt") %}{% endcall %}<p class="muted"><b>Random Forest</b> oqimni 6 toifaga ajratadi. <b>Isolation Forest</b> faqat normal trafikda o'qitilib, ilgari ko'rilmagan anomaliyalarni topadi.</p></div>
+  <div class="card">{% call m.card_head('layers', 'red', 'Korrelyatsiya (SIEM)') %}{% endcall %}<p class="muted">Ogohlantirishlar Cyber Kill Chain va MITRE ATT&CK bosqichlariga moslashtiriladi. 3 va undan ortiq bosqich APT kampaniyasi deb baholanadi.</p></div>
+</div>
+
+<div class="grid g-2 mt">
+  <div class="card">
+    {% call m.card_head('list-check', 'orange', 'Aniqlash qoidalari', 'MITRE ATT&CK texnikalari bilan') %}{% endcall %}
+    <div class="table-wrap">
+    <table class="t">
+      <thead><tr><th>Kod</th><th>Qoida</th><th>MITRE</th></tr></thead>
+      <tbody>
+        {% for code, icon, name, mitre in [
+          ('R-001', 'eye', 'Port skanerlash', 'T1046'),
+          ('R-002', 'tower', 'C2 beaconing (RITA uslubidagi bal)', 'T1071'),
+          ('R-003', 'globe', 'DNS tunnellash', 'T1071.004'),
+          ('R-004', 'arrows', 'Ichki tarmoqda tarqalish (SMB/RDP/WinRM)', 'T1021'),
+          ('R-005', 'upload', "Ma'lumot sizdirish", 'T1041'),
+          ('R-006', 'server', 'IoC: zararli IP manzil', 'TA0011'),
+          ('R-007', 'globe', 'IoC: zararli domen', 'TA0011'),
+          ('R-008', 'clock', 'Uzoq davom etuvchi ulanish', 'T1071'),
+          ('R-009', 'fingerprint', 'IoC: zararli JA3 barmoq izi', 'TA0011')] %}
+        <tr><td class="mono small">{{ code }}</td><td><div class="flex" style="gap:10px;flex-wrap:nowrap">{{ ic(icon, 16) }} {{ name }}</div></td><td><span class="chip mono">{{ mitre }}</span></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+  <div class="card">
+    {% call m.card_head('cpu', 'green', 'Texnologiyalar') %}{% endcall %}
+    {% for icon, k, v in [
+      ('layers', 'Dasturlash tili', 'Python 3.11'),
+      ('server', 'Veb-freymvork', 'Flask 3, Jinja2, waitress'),
+      ('radar', 'Paket tahlili', 'dpkt (PCAP/PCAPNG), Zeek conn.log'),
+      ('bar-chart', "Ma'lumotlar tahlili", 'pandas, NumPy'),
+      ('sparkles', "Mashinali o'qitish", 'scikit-learn'),
+      ('database', "Ma'lumotlar bazasi", 'SQLite'),
+      ('pie-chart', 'Vizualizatsiya', 'Chart.js 4'),
+      ('file-text', 'Hisobotlar', 'ReportLab (PDF), CSV, JSON Lines'),
+      ('lock', 'Xavfsizlik', 'CSP, CSRF, rollar, sessiya muddati, brute-force himoyasi, audit')] %}
+    <div class="list-row">{{ ic(icon, 17) }}<div class="grow muted small">{{ k }}</div><div class="small" style="text-align:right">{{ v }}</div></div>
+    {% endfor %}
+  </div>
+</div>
+<p class="muted xs mt center">Bitiruv malakaviy ishi · Keldibekov Samandar Dilmurod o'g'li · "Kiberxavfsizlik va kriminalistika" kafedrasi · TATU, 2026</p>
+{% endblock %}

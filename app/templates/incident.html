@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m with context %}
+{% from '_icons.html' import ic %}
+{% block title %}Insident {{ inc.host }}{% endblock %}
+{% block crumb %}Tahlil #{{ r.analysis_id }} / Insident {{ inc.host }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <a class="small muted flex" style="gap:6px;margin-bottom:8px" href="{{ url_for('main.analysis', aid=r.analysis_id) }}">{{ ic('arrow-left', 14) }} Tahlil #{{ r.analysis_id }} ga qaytish</a>
+    <h1 class="flex" style="gap:10px">Insident <span class="mono" style="font-size:22px">{{ inc.host }}</span></h1>
+    <p class="flex" style="gap:8px">{{ m.sev(inc.level) }}{% if inc.is_apt %}<span class="badge sev-critical">{{ ic('target', 12) }} APT kampaniyasi</span>{% endif %}
+      <span class="chip">{{ ic('clock', 13) }} {{ inc.first_seen }} — {{ inc.last_seen }}</span></p>
+  </div>
+</div>
+
+<div class="grid g-3">
+  <div class="card kpi">
+    {{ m.risk_ring(inc.risk) }}
+    <div><div class="label">Xavf bali {{ m.tip('risk') }}</div>
+      <div class="hint" style="margin-top:6px">Eng og'ir ogohlantirish + har qo'shimcha bosqich uchun +12{% if inc.confirmed_by_ml %}, AI tasdig'i +8{% endif %}{% if inc.progressive %}, ketma-ketlik +10{% endif %}</div></div>
+  </div>
+  {{ m.kpi('siren', 'orange', 'Ogohlantirishlar', inc.alert_count, inc.categories|map('replace', '_', ' ')|join(', ')) }}
+  {{ m.kpi('layers', 'red', 'Kill Chain qamrovi', inc.stages|length ~ ' / 5', 'Bosqichlar xronologik ketma-ket' if inc.progressive else 'Alohida bosqichlar', 'killchain') }}
+</div>
+
+<div class="card mt">
+  {% call m.card_head('layers', 'red', 'Cyber Kill Chain', 'Ushbu xostda kuzatilgan hujum bosqichlari', 'killchain') %}{% endcall %}
+  {{ m.killchain(inc.stages) }}
+</div>
+
+<div class="grid g-2 mt">
+  <div class="card">
+    {% call m.card_head('clock', 'blue', 'Hujum xronologiyasi', 'Hodisalar vaqt tartibida') %}{% endcall %}
+    <div class="timeline">
+      {% for a in alerts %}
+      {% set tone = {'critical': 'red', 'high': 'orange', 'medium': 'yellow'}.get(a.severity, 'gray') %}
+      <div class="tl-item">
+        <div class="tl-dot tone-{{ tone }}">{{ ic(m.CAT_ICON.get(a.category, 'alert')) }}</div>
+        <div class="time">{{ a.first_seen }}</div>
+        <div class="title">{{ a.stage_name }} {{ m.sev(a.severity) }} {{ m.src(a.source) }}</div>
+        <div class="small" style="color:var(--text-2)">{{ a.evidence }}</div>
+        <div class="muted xs mono" style="margin-top:4px">{{ a.rule }} · → {{ a.dst_ip }} · {{ a.technique }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="card">
+    {% call m.card_head('shield-check', 'green', 'Javob choralari', 'Ushbu insident uchun tavsiyalar') %}{% endcall %}
+    <ul class="recs">{% for cat, rec in recs %}<li>{{ ic('check-circle', 17) }}<div>{{ rec }} <span class="badge sev-low" style="margin-left:4px">{{ LABELS.get(cat, cat) }}</span></div></li>{% endfor %}</ul>
+    {% if blocks.iptables %}<div class="flex between mt"><h3 style="margin:0">iptables</h3><button class="btn sm ghost" type="button" data-copy="c1">{{ ic('copy', 14) }} Nusxa</button></div><pre class="code mt-s" id="c1">{{ blocks.iptables }}</pre>{% endif %}
+    {% if blocks.windows %}<div class="flex between mt"><h3 style="margin:0">Windows Firewall</h3><button class="btn sm ghost" type="button" data-copy="c2">{{ ic('copy', 14) }} Nusxa</button></div><pre class="code mt-s" id="c2">{{ blocks.windows }}</pre>{% endif %}
+    {% if blocks.dns_sinkhole %}<div class="flex between mt"><h3 style="margin:0">DNS sinkhole</h3><button class="btn sm ghost" type="button" data-copy="c3">{{ ic('copy', 14) }} Nusxa</button></div><pre class="code mt-s" id="c3">{{ blocks.dns_sinkhole }}</pre>{% endif %}
+  </div>
+</div>
+{% endblock %}

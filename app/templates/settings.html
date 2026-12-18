@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m with context %}
+{% from '_icons.html' import ic %}
+{% block title %}Sozlamalar{% endblock %}
+{% block content %}
+{% set GROUPS = [
+  ('eye', 'red', 'R-001 · Port skanerlash', [
+    ('scan_unique_ports', 'Noyob portlar soni', 'Bir xostdan vaqt oynasi ichida shuncha turli portga ulanilsa, skanerlash deb hisoblanadi'),
+    ('scan_window_sec', 'Vaqt oynasi (soniya)', '')]),
+  ('tower', 'orange', 'R-002 / R-008 · C2 kanali', [
+    ('beacon_min_connections', 'Beaconing: minimal ulanishlar', 'Davriylikni baholash uchun kerakli ulanishlar soni'),
+    ('beacon_min_score', 'Beaconing: minimal bal (0.5–0.99)', 'Kattaroq qiymat - kamroq, lekin aniqroq ogohlantirishlar'),
+    ('long_conn_sec', 'Uzoq ulanish (soniya)', 'Tashqi manzil bilan jami shuncha davom etgan ulanish shubhali')]),
+  ('globe', 'purple', 'R-003 · DNS tunnellash', [
+    ('dns_label_len', 'Subdomen uzunligi (min.)', ''),
+    ('dns_entropy', 'Shannon entropiyasi (min.)', 'Tasodifiy belgilar ko\'p bo\'lsa, entropiya yuqori bo\'ladi'),
+    ('dns_min_queries', "Shubhali so'rovlar soni (min.)", '')]),
+  ('arrows', 'yellow', 'R-004 · Ichki tarmoqda tarqalish', [
+    ('lateral_unique_hosts', 'Ichki xostlar soni (min.)', 'SMB/RDP/WinRM orqali shuncha xostga ulanilsa ogohlantiriladi')]),
+  ('upload', 'red', "R-005 · Ma'lumot sizdirish", [
+    ('exfil_bytes', 'Chiquvchi hajm (bayt, min.)', '52428800 bayt = 50 MB'),
+    ('exfil_ratio', 'Chiquvchi / kiruvchi nisbati (min.)', '')]),
+  ('sparkles', 'blue', "Sun'iy intellekt", [
+    ('ml_min_conf', 'Minimal ishonch darajasi (0.5–1)', 'Model shu ishonchdan past bo\'lsa, ogohlantirish yaratilmaydi')]),
+] %}
+<div class="page-head"><div><h1>Sozlamalar</h1><p>Aniqlash qoidalarining sezgirligi va foydalanuvchilarni boshqarish. Chegaralarni oshirish yolg'on signallarni kamaytiradi, kamaytirish esa sezgirlikni oshiradi.</p></div></div>
+<div class="grid g-21">
+  <form class="card" method="post">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    {% call m.card_head('sliders', 'blue', 'Aniqlash qoidalari chegaralari', "Qavs ichida - standart qiymat") %}{% endcall %}
+    {% for icon, tone, title, params in GROUPS %}
+    <div class="card sub" style="margin-bottom:12px;padding:16px">
+      <div class="flex" style="margin-bottom:12px"><div class="ic-tile tone-{{ tone }}" style="width:30px;height:30px;border-radius:8px">{{ ic(icon, 15) }}</div><b>{{ title }}</b></div>
+      <div class="form-row" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));align-items:start">
+        {% for k, label, help in params %}
+        <div><label for="s-{{ k }}">{{ label }} <span class="faint">({{ default[k] }})</span>{% if help %} {{ m.tip(help) }}{% endif %}</label>
+          <input id="s-{{ k }}" name="{{ k }}" value="{{ th[k] }}" inputmode="decimal"></div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+    <div class="flex mt"><button class="btn primary" type="submit">{{ ic('check-circle') }} Saqlash</button>
+      <button class="btn ghost" type="submit" name="reset" value="1">{{ ic('refresh') }} Standartga qaytarish</button></div>
+  </form>
+  <div>
+    <div class="card">
+      {% call m.card_head('users', 'purple', 'Foydalanuvchilar', users|length ~ ' ta hisob') %}{% endcall %}
+      {% for u in users %}
+      {% set fn = (u.full_name or u.username).split() %}
+      <div class="list-row">
+        <span class="avatar">{{ fn[0][:1]|upper }}{{ fn[1][:1]|upper if fn|length > 1 }}</span>
+        <div class="grow"><b>{{ u.full_name or u.username }}</b><div class="muted small mono">{{ u.username }}</div></div>
+        <span class="badge {{ 'sev-high' if u.role == 'admin' else 'src-rule' }}">{{ 'Admin' if u.role == 'admin' else 'Tahlilchi' }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    <form class="card mt" method="post" action="{{ url_for('main.add_user') }}">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      {% call m.card_head('plus', 'green', 'Yangi foydalanuvchi') %}{% endcall %}
+      <div class="field"><label>Login</label><input name="username" required minlength="3" autocomplete="off"></div>
+      <div class="field"><label>F.I.Sh.</label><input name="full_name"></div>
+      <div class="field"><label>Parol (kamida 8 belgi)</label><input name="password" type="password" required minlength="8" autocomplete="new-password"></div>
+      <div class="field"><label>Rol</label><select name="role"><option value="analyst">SOC tahlilchisi</option><option value="admin">Administrator</option></select></div>
+      <button class="btn primary block mt" type="submit">{{ ic('plus') }} Qo'shish</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

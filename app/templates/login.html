@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% from '_icons.html' import ic, logo, theme_button %}
+{% block title %}Kirish{% endblock %}
+{% block bare %}
+<div class="auth">
+  <section class="auth-hero" aria-hidden="false">
+    <svg class="radar-art" viewBox="0 0 540 540" aria-hidden="true">
+      <defs>
+        <radialGradient id="rg" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#22d3ee" stop-opacity=".25"/><stop offset="1" stop-color="#22d3ee" stop-opacity="0"/></radialGradient>
+        <linearGradient id="sw" x1="270" y1="270" x2="520" y2="170" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#22d3ee" stop-opacity=".55"/><stop offset="1" stop-color="#22d3ee" stop-opacity="0"/></linearGradient>
+      </defs>
+      <circle cx="270" cy="270" r="260" fill="url(#rg)"/>
+      <g fill="none" stroke="#7dd3fc" stroke-opacity=".28">
+        <circle cx="270" cy="270" r="250"/><circle cx="270" cy="270" r="190"/><circle cx="270" cy="270" r="130"/><circle cx="270" cy="270" r="70"/>
+        <path d="M20 270h500M270 20v500"/>
+      </g>
+      <path class="sweep" d="M270 270 L520 270 A250 250 0 0 0 486 144 Z" fill="url(#sw)"/>
+      <g fill="#93c5fd"><circle cx="190" cy="180" r="4"/><circle cx="370" cy="350" r="4"/><circle cx="160" cy="360" r="4"/><circle cx="320" cy="120" r="3"/></g>
+      <g><circle cx="410" cy="215" r="6" fill="#f87171"/><circle cx="410" cy="215" r="14" fill="none" stroke="#f87171" stroke-opacity=".5"/></g>
+    </svg>
+
+    <div class="brand">{{ logo(44, 'hero') }}<div><div class="brand-name" style="font-size:19px">APT<span>-</span>Sentinel</div><span class="brand-sub">Tarmoq tahdidlarini aniqlash tizimi</span></div></div>
+
+    <div>
+      <h1>Yashirin hujumlarni <em>tarmoq izlari</em> orqali barvaqt aniqlang</h1>
+      <p class="lead">Trafikni chuqur tahlil qilish, sun'iy intellekt va hodisalar korrelyatsiyasi yordamida APT kampaniyalarini bosqichma-bosqich ko'rsatadi va ularni to'xtatish choralarini taklif qiladi.</p>
+      <div class="features">
+        <div class="feature"><div class="ic-tile">{{ ic('radar', 19) }}</div><div><b>Chuqur paket tahlili</b><span>PCAP, Zeek va CSV: DNS, TLS SNI, JA3, yuklama entropiyasi</span></div></div>
+        <div class="feature"><div class="ic-tile">{{ ic('sparkles', 19) }}</div><div><b>Sun'iy intellekt</b><span>Ma'lum va noma'lum hujumlarni ikki model bilan aniqlash</span></div></div>
+        <div class="feature"><div class="ic-tile">{{ ic('shield-check', 19) }}</div><div><b>Javob choralari</b><span>Kill Chain xronologiyasi, firewall qoidalari va PDF hisobot</span></div></div>
+      </div>
+    </div>
+
+    <div class="foot">Muhammad al-Xorazmiy nomidagi TATU · Kiberxavfsizlik fakulteti · 2026</div>
+  </section>
+
+  <section class="auth-form">
+    {{ theme_button('auth-theme') }}
+    <div class="auth-card">
+      <div class="brand auth-mobile-brand">{{ logo(40, 'mob') }}<div><div class="brand-name">APT<span>-</span>Sentinel</div><span class="brand-sub">Tarmoq tahdidlarini aniqlash tizimi</span></div></div>
+      <h2>Tizimga kirish</h2>
+      <p class="sub">Davom etish uchun hisob ma'lumotlaringizni kiriting</p>
+      {% for cat, msg in get_flashed_messages(with_categories=true) %}
+      <div class="flash {{ cat }}">{{ ic({'success': 'check-circle', 'danger': 'x-circle', 'warning': 'alert'}.get(cat, 'info')) }}<div>{{ msg }}</div></div>
+      {% endfor %}
+      <form method="post">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <div class="field">
+          <label for="u">Login</label>
+          <div class="input-ic">{{ ic('user', 17) }}<input id="u" name="username" autocomplete="username" placeholder="Foydalanuvchi nomi" required autofocus></div>
+        </div>
+        <div class="field">
+          <label for="p">Parol</label>
+          <div class="input-ic">{{ ic('lock', 17) }}<input id="p" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required></div>
+        </div>
+        <button class="btn primary block lg mt" type="submit">Kirish {{ ic('chevron-right') }}</button>
+      </form>
+      <div class="secure-note">{{ ic('shield-check', 15) }} Himoyalangan ulanish · barcha harakatlar audit jurnaliga yoziladi</div>
+    </div>
+  </section>
+</div>
+{% endblock %}

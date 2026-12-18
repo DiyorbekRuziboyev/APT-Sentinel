@@ -1,0 +1,127 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as mc with context %}
+{% from '_icons.html' import ic %}
+{% block title %}Sun'iy intellekt{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Sun'iy intellekt modullari</h1>
+    <p>Ikki model birgalikda ishlaydi: <b>Random Forest</b> ma'lum hujum turlarini tasniflaydi, <b>Isolation Forest</b> esa ilgari ko'rilmagan, g'ayrioddiy trafikni topadi.</p></div>
+</div>
+
+{% if g.user.role == 'admin' %}
+<form class="card" method="post" enctype="multipart/form-data" data-busy="O'qitilmoqda..." id="trainForm">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  {% call mc.card_head('refresh', 'blue', "Modelni o'qitish", "Ikki usuldan birini tanlang") %}
+    <a class="btn sm ghost" href="{{ url_for('main.model_template') }}">{{ ic('download', 14) }} Namunaviy shablon (CSV)</a>
+  {% endcall %}
+  <div class="mode-grid">
+    <label class="mode-card">
+      <input type="radio" name="mode" value="labeled" checked>
+      <span class="mode-body">
+        <span class="flex" style="gap:10px"><span class="ic-tile tone-blue" style="width:32px;height:32px;border-radius:9px">{{ ic('list-check', 16) }}</span><b>Belgilangan dataset</b></span>
+        <span class="muted small">Har bir qatorida "normal" yoki hujum turi yozilgan CSV. Ikkala model (Random Forest + Isolation Forest) qaytadan o'qitiladi.</span>
+        <span class="xs faint">Belgi ustuni: <span class="mono">label</span>, <span class="mono">Label</span>, <span class="mono">class</span>, <span class="mono">attack_cat</span> · CIC-IDS2017, UNSW-NB15 qo'llab-quvvatlanadi. Fayl tanlanmasa, standart dataset ishlatiladi.</span>
+      </span>
+    </label>
+    <label class="mode-card">
+      <input type="radio" name="mode" value="baseline">
+      <span class="mode-body">
+        <span class="flex" style="gap:10px"><span class="ic-tile tone-green" style="width:32px;height:32px;border-radius:9px">{{ ic('network', 16) }}</span><b>Tarmog'ingizga moslashtirish</b></span>
+        <span class="muted small">Belgisiz, <b>hujumsiz deb ishonilgan</b> oddiy trafik (PCAP, Zeek yoki CSV). Anomaliya modeli tarmog'ingizning normal holatini o'rganadi.</span>
+        <span class="xs faint">Kamida 200 ta oqim. Random Forest o'zgarmaydi.</span>
+      </span>
+    </label>
+  </div>
+  <div class="form-row mt" style="grid-template-columns:minmax(0,1fr) auto">
+    <div><label for="trainFile">Fayl</label><input id="trainFile" type="file" name="file" accept=".csv,.pcap,.pcapng,.cap,.log,.json"></div>
+    <button class="btn primary" type="submit">{{ ic('cpu') }} O'qitishni boshlash</button>
+  </div>
+</form>
+{% if m and m.baseline %}
+<div class="flash success mt">{{ ic('network') }}<div>Anomaliya modeli tarmog'ingizga moslashtirilgan: {{ m.baseline.trained_at }} · {{ m.baseline.flows|num }} ta oqim · {{ m.baseline.hosts }} ta xost.</div></div>
+{% endif %}
+{% endif %}
+
+{% if not m %}
+<div class="card mt">{% call mc.empty('cpu', "Model hali o'qitilmagan", "Yuqoridagi tugma orqali modelni o'qiting yoki python scripts/prepare.py buyrug'ini bajaring.") %}{% endcall %}</div>
+{% else %}
+<div class="grid g-4 mt">
+  {{ mc.kpi('check-circle', 'green', 'Aniqlik (Accuracy)', '%.2f'|format(m.rf.accuracy*100) ~ '%', "to'g'ri tasniflangan oqimlar ulushi", '', 'ok') }}
+  {{ mc.kpi('target', 'blue', 'Precision', '%.3f'|format(m.rf.precision), "yolg'on signallar kamligi", 'precision', 'accent') }}
+  {{ mc.kpi('search', 'cyan', 'Recall', '%.3f'|format(m.rf.recall), "hujumlarni o'tkazib yubormaslik", 'recall', 'accent') }}
+  {{ mc.kpi('sparkles', 'purple', 'F1-score', '%.3f'|format(m.rf.f1), 'umumiy sifat ko\'rsatkichi', 'f1', 'accent') }}
+</div>
+<p class="muted xs" style="margin:10px 2px 0">O'qitilgan: {{ m.trained_at }} · {{ m.samples.train|num }} o'quv / {{ m.samples.test|num }} test namunasi · o'qitish vaqti {{ m.train_seconds }} s</p>
+
+<div class="grid g-2 mt">
+  <div class="card">
+    {% call mc.card_head('list-check', 'blue', "Toifalar bo'yicha natijalar", 'Random Forest, test to\'plami') %}{% endcall %}
+    <div class="table-wrap">
+    <table class="t">
+      <thead><tr><th>Toifa</th><th class="right">Precision</th><th class="right">Recall</th><th class="right">F1</th><th class="right">Namuna</th></tr></thead>
+      <tbody>
+      {% for lab in m.rf.labels %}{% set r = m.rf.report[lab] %}
+      <tr><td><div class="flex" style="gap:10px;flex-wrap:nowrap"><div class="ic-tile tone-{{ 'green' if lab == 'BENIGN' else 'red' }}" style="width:30px;height:30px;border-radius:8px">{{ ic(mc.CAT_ICON.get(lab, 'shield-check'), 15) }}</div>
+          <div>{{ LABELS.get(lab, lab) }}<div class="sub-line mono">{{ lab }}</div></div></div></td>
+        <td class="right">{{ '%.3f'|format(r.precision) }}</td><td class="right">{{ '%.3f'|format(r.recall) }}</td>
+        <td class="right"><b>{{ '%.3f'|format(r['f1-score']) }}</b></td><td class="right muted">{{ r.support|int }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+  <div class="card">
+    {% call mc.card_head('layers', 'purple', 'Chalkashlik matritsasi', 'Qator - haqiqiy toifa, ustun - bashorat', 'cm') %}{% endcall %}
+    <div class="table-wrap">
+    <table class="t cm">
+      {% set SHORT = {"BENIGN": "NORM", "C2_BEACON": "C2", "DNS_TUNNEL": "DNS", "EXFIL": "EXF", "LATERAL": "LAT", "RECON": "REC"} %}
+      <thead><tr><th></th>{% for l in m.rf.labels %}<th style="text-align:center" title="{{ l }}">{{ SHORT.get(l, l) }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% set mx = m.rf.confusion|map('max')|max %}
+      {% for row in m.rf.confusion %}{% set i = loop.index0 %}
+      <tr><th style="text-align:left" title="{{ m.rf.labels[i] }}">{{ SHORT.get(m.rf.labels[i], m.rf.labels[i]) }}</th>
+        {% for v in row %}{% set diag = loop.index0 == i %}
+        <td style="border-radius:6px;font-weight:{{ 600 if v else 400 }};background:{{ 'rgba(34,197,94,%.2f)'|format(0.12 + 0.5 * (v / mx) ** 0.35) if diag and v else ('rgba(240,68,56,.3)' if v else 'transparent') }}">{{ v }}</td>
+        {% endfor %}</tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <p class="muted xs mt-s">Yashil - to'g'ri tasniflangan, qizil - xato tasniflangan oqimlar soni.</p>
+  </div>
+</div>
+
+<div class="grid g-2 mt">
+  <div class="card">
+    {% call mc.card_head('bar-chart', 'blue', 'Xususiyatlar ahamiyati', 'Model qaysi ko\'rsatkichlarga tayanadi', 'fi') %}{% endcall %}
+    <div class="chart-box" style="height:340px"><canvas id="fi" role="img" aria-label="Xususiyatlar ahamiyati"></canvas></div>
+  </div>
+  <div class="card">
+    {% call mc.card_head('sparkles', 'purple', 'Isolation Forest', "Noma'lum (zero-day) hujumlarni aniqlash", 'anomaly') %}{% endcall %}
+    <div class="grid g-2" style="gap:12px">
+      <div class="card sub kpi"><div><div class="label">Aniqlik</div><div class="value">{{ '%.2f'|format(m.iso.accuracy*100) }}%</div></div></div>
+      <div class="card sub kpi"><div><div class="label">Recall</div><div class="value">{{ '%.3f'|format(m.iso.recall) }}</div></div></div>
+      <div class="card sub kpi"><div><div class="label">Precision</div><div class="value">{{ '%.3f'|format(m.iso.precision) }}</div></div></div>
+      <div class="card sub kpi"><div><div class="label">F1-score</div><div class="value">{{ '%.3f'|format(m.iso.f1) }}</div></div></div>
+    </div>
+    <h3 class="mt">O'quv datasetidagi toifalar</h3>
+    <div class="chart-box" style="height:170px"><canvas id="dist" role="img" aria-label="Toifalar taqsimoti"></canvas></div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if m %}
+<script nonce="{{ csp_nonce }}">
+const fi = {{ m.feature_importance|tojson }};
+new Chart(document.getElementById('fi'), { type: 'bar',
+  data: { labels: fi.map(x => x.feature), datasets: [{ data: fi.map(x => +(x.importance * 100).toFixed(2)), backgroundColor: '#3b82f6', maxBarThickness: 16 }] },
+  options: { indexAxis: 'y', maintainAspectRatio: false, plugins: { legend: { display: false } },
+    scales: { x: { title: { display: true, text: '%' } }, y: { grid: { display: false } } } } });
+const d = {{ m.class_distribution|tojson }};
+new Chart(document.getElementById('dist'), { type: 'bar',
+  data: { labels: Object.keys(d), datasets: [{ data: Object.values(d), backgroundColor: ['#22c55e', '#22d3ee', '#a855f7', '#f97316', '#eab308', '#f04438'], maxBarThickness: 40 }] },
+  options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { type: 'logarithmic' }, x: { grid: { display: false } } } } });
+</script>
+{% endif %}
+{% endblock %}

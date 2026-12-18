@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m with context %}
+{% from '_icons.html' import ic %}
+{% block title %}Audit jurnali{% endblock %}
+{% block content %}
+{% set ACT = {
+  'login': ('door', 'green', 'Tizimga kirish'), 'logout': ('logout', 'gray', 'Tizimdan chiqish'),
+  'login_failed': ('x-circle', 'red', 'Muvaffaqiyatsiz kirish'), 'analysis': ('radar', 'blue', 'Tahlil'),
+  'delete_analysis': ('trash', 'red', "Tahlil o'chirildi"), 'alert_status': ('siren', 'orange', 'Ogohlantirish holati'),
+  'retrain': ('cpu', 'purple', "Model o'qitildi"), 'ioc_add': ('crosshair', 'blue', 'IoC qo\'shildi'),
+  'ioc_delete': ('crosshair', 'gray', "IoC o'chirildi"), 'ioc_bulk_import': ('upload', 'purple', 'IoC importi'),
+  'settings': ('sliders', 'yellow', 'Sozlamalar'), 'user_add': ('users', 'green', "Foydalanuvchi qo'shildi"),
+  'password_change': ('key', 'yellow', "Parol o'zgartirildi"), 'report': ('file-text', 'cyan', 'PDF hisobot'),
+  'export': ('download', 'cyan', 'Eksport'),
+} %}
+<div class="page-head"><div><h1>Audit jurnali</h1><p>Foydalanuvchilarning tizimdagi barcha harakatlari, jumladan muvaffaqiyatsiz kirish urinishlari qayd etiladi (oxirgi 300 ta yozuv).</p></div></div>
+<div class="card">
+  {% if rows %}
+  <div class="table-wrap">
+  <table class="t">
+    <thead><tr><th>Harakat</th><th>Foydalanuvchi</th><th>Tafsilotlar</th><th>Vaqt</th></tr></thead>
+    <tbody>{% for r in rows %}{% set a = ACT.get(r.action, ('info', 'gray', r.action)) %}
+      <tr><td><div class="flex" style="gap:10px;flex-wrap:nowrap"><div class="ic-tile tone-{{ a[1] }}" style="width:30px;height:30px;border-radius:8px">{{ ic(a[0], 15) }}</div><b class="small">{{ a[2] }}</b></div></td>
+        <td class="small">{{ r.username or '—' }}</td><td class="small muted">{{ r.details }}</td><td class="mono muted xs" style="white-space:nowrap">{{ r.created_at }}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+  </div>
+  {% else %}{% call m.empty('history', "Yozuvlar yo'q", "Foydalanuvchilar harakatlari shu yerda ko'rinadi.") %}{% endcall %}{% endif %}
+</div>
+{% endblock %}

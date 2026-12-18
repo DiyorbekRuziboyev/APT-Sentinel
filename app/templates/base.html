@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}APT-Sentinel{% endblock %} · APT-Sentinel</title>
+  <script nonce="{{ csp_nonce }}">
+    // Tanlangan mavzuni sahifa chizilishidan oldin qo'llash (miltillashning oldini olish)
+    try { const t = localStorage.getItem('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+  <link rel="preload" href="{{ url_for('static', filename='fonts/inter-400.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <script src="{{ url_for('static', filename='js/chart.umd.min.js') }}" nonce="{{ csp_nonce }}"></script>
+</head>
+<body>
+{% from '_icons.html' import ic, logo, theme_button %}
+
+{% if g.user %}
+{% set ep = request.endpoint %}
+{% set NAV = [
+  ('Monitoring', [
+    ('main.dashboard', 'dashboard', 'Boshqaruv paneli', ('main.dashboard',)),
+    ('main.analyses', 'radar', 'Trafik tahlili', ('main.analyses', 'main.analysis', 'main.incident')),
+    ('main.alerts', 'siren', 'Ogohlantirishlar', ('main.alerts',)),
+  ]),
+  ('Tahlil vositalari', [
+    ('main.model', 'cpu', "Sun'iy intellekt", ('main.model',)),
+    ('main.iocs', 'crosshair', 'Tahdid razvedkasi', ('main.iocs',)),
+  ]),
+] %}
+{% if g.user.role == 'admin' %}{% set NAV = NAV + [('Boshqaruv', [
+    ('main.settings', 'sliders', 'Sozlamalar', ('main.settings',)),
+    ('main.audit_log', 'history', 'Audit jurnali', ('main.audit_log',)),
+  ])] %}{% endif %}
+{% set NAV = NAV + [('Tizim', [('main.about', 'info', 'Tizim haqida', ('main.about',))])] %}
+{% set ns = namespace(crumb='') %}
+{% for _, items in NAV %}{% for e, i, t, act in items %}{% if ep in act %}{% set ns.crumb = t %}{% endif %}{% endfor %}{% endfor %}
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="{{ url_for('main.dashboard') }}">
+      {{ logo(38, 'side') }}
+      <div><div class="brand-name">APT<span>-</span>Sentinel</div><span class="brand-sub">Tarmoq tahdidlarini aniqlash</span></div>
+    </a>
+    <nav class="nav" aria-label="Asosiy menyu">
+      {% for section, items in NAV %}
+      <div class="nav-label">{{ section }}</div>
+      {% for e, i, t, act in items %}
+      <a href="{{ url_for(e) }}" class="{{ 'active' if ep in act }}" {% if ep in act %}aria-current="page"{% endif %}>{{ ic(i) }} {{ t }}
+        {% if e == 'main.alerts' and nav_new_alerts %}<span class="count" title="Ko'rib chiqilmagan ogohlantirishlar">{{ nav_new_alerts }}</span>{% endif %}</a>
+      {% endfor %}
+      {% endfor %}
+    </nav>
+    <div class="side-foot">
+      <div class="sys-status">
+        <span class="pulse {{ '' if model_ready else 'off' }}"></span>
+        <div><b>{{ 'Tizim faol' if model_ready else "Model o'qitilmagan" }}</b>{{ 'AI modeli yuklangan' if model_ready else 'Sozlamalarni tekshiring' }}</div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="content">
+    <header class="topbar">
+      <button type="button" class="icon-btn menu-btn" data-nav-toggle aria-label="Menyuni ochish">{{ ic('menu') }}</button>
+      <div class="crumbs">
+        {{ ic('layers', 16) }}<a href="{{ url_for('main.dashboard') }}">APT-Sentinel</a>
+        {{ ic('chevron-right', 14) }}<b>{% block crumb %}{{ ns.crumb or 'Sahifa' }}{% endblock %}</b>
+      </div>
+      <div class="top-actions">
+        <a class="btn primary sm" href="{{ url_for('main.analyses') }}" style="padding:8px 12px">{{ ic('plus') }}<span>Yangi tahlil</span></a>
+        {{ theme_button() }}
+        {% set fn = (g.user.full_name or g.user.username).split() %}
+        <details class="user-menu">
+          <summary>
+            <span class="avatar">{{ fn[0][:1]|upper }}{{ fn[1][:1]|upper if fn|length > 1 }}</span>
+            <span class="user-meta"><b>{{ g.user.full_name or g.user.username }}</b><small>{{ 'Administrator' if g.user.role == 'admin' else 'SOC tahlilchisi' }}</small></span>
+            {{ ic('chevron-down', 16) }}
+          </summary>
+          <div class="dropdown">
+            <div class="who"><b>{{ g.user.username }}</b><br><small>{{ 'Administrator' if g.user.role == 'admin' else 'SOC tahlilchisi' }}</small></div>
+            <a href="{{ url_for('main.profile') }}">{{ ic('key', 16) }} Parolni o'zgartirish</a>
+            {% if g.user.role == 'admin' %}<a href="{{ url_for('main.settings') }}">{{ ic('users', 16) }} Foydalanuvchilar</a>{% endif %}
+            <hr>
+            <form method="post" action="{{ url_for('main.logout') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <button type="submit">{{ ic('logout', 16) }} Tizimdan chiqish</button></form>
+          </div>
+        </details>
+      </div>
+    </header>
+
+    <main class="main">
+      {% if default_password and request.endpoint != 'main.profile' %}
+      <div class="flash warning">{{ ic('key') }}<div>Siz standart paroldan foydalanmoqdasiz. Xavfsizlik uchun <a href="{{ url_for('main.profile') }}">parolni o'zgartiring</a>.</div></div>
+      {% endif %}
+      {% for cat, msg in get_flashed_messages(with_categories=true) %}
+      <div class="flash {{ cat }}">{{ ic({'success': 'check-circle', 'danger': 'x-circle', 'warning': 'alert'}.get(cat, 'info')) }}<div>{{ msg }}</div></div>
+      {% endfor %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% else %}
+  {% block bare %}{% endblock %}
+{% endif %}
+
+<script nonce="{{ csp_nonce }}">
+  // ---- umumiy xatti-harakatlar (CSP sababli inline handlerlar ishlatilmaydi)
+  document.addEventListener('change', e => { if (e.target.matches('[data-autosubmit]')) e.target.form.submit(); });
+  document.addEventListener('submit', e => {
+    const f = e.target;
+    if (f.dataset.confirm && !confirm(f.dataset.confirm)) { e.preventDefault(); return; }
+    if (f.dataset.busy) { const b = f.querySelector('button[type=submit], button:not([type])'); if (b) { b.textContent = f.dataset.busy; setTimeout(() => b.disabled = true); } }
+  });
+  document.querySelectorAll('[data-nav-toggle]').forEach(b => b.addEventListener('click', () => document.body.classList.toggle('nav-open')));
+  document.addEventListener('click', e => {
+    if (document.body.classList.contains('nav-open') && !e.target.closest('#sidebar, [data-nav-toggle]')) document.body.classList.remove('nav-open');
+    document.querySelectorAll('details.user-menu[open]').forEach(d => { if (!d.contains(e.target)) d.removeAttribute('open'); });
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { document.body.classList.remove('nav-open'); document.querySelectorAll('details[open]').forEach(d => d.removeAttribute('open')); } });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => {
+    const el = document.getElementById(b.dataset.copy);
+    if (el && navigator.clipboard) navigator.clipboard.writeText(el.innerText).then(() => { const t = b.innerHTML; b.textContent = 'Nusxalandi'; setTimeout(() => b.innerHTML = t, 1400); });
+  }));
+
+  // ---- qorong'i / yorug' mavzu
+  const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const currentTheme = () => document.documentElement.dataset.theme ||
+    (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+  function applyChartTheme() {
+    Chart.defaults.color = cssVar('--muted');
+    Chart.defaults.borderColor = cssVar('--border-soft');
+    Object.values(Chart.instances || {}).forEach(ch => {
+      const o = ch.options;
+      Object.values(o.scales || {}).forEach(sc => {
+        if (sc.ticks) sc.ticks.color = cssVar('--muted');
+        if (sc.grid) sc.grid.color = cssVar('--border-soft');
+        if (sc.title) sc.title.color = cssVar('--muted');
+      });
+      if (o.plugins && o.plugins.legend && o.plugins.legend.labels) o.plugins.legend.labels.color = cssVar('--text-2');
+      if (ch.config.type === 'doughnut') ch.data.datasets.forEach(d => d.borderColor = cssVar('--panel'));
+      ch.update('none');
+    });
+  }
+  function syncTheme() {
+    document.documentElement.dataset.theme = currentTheme();
+    document.querySelectorAll('[data-theme-toggle]').forEach(el =>
+      el.title = currentTheme() === 'dark' ? "Yorug' rejimga o'tish" : "Qorong'i rejimga o'tish");
+  }
+  document.querySelectorAll('[data-theme-toggle]').forEach(b => b.addEventListener('click', () => {
+    const next = currentTheme() === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem('theme', next); } catch (e) {}
+    syncTheme(); applyChartTheme();
+  }));
+  syncTheme();
+
+  // ---- Chart.js umumiy uslubi
+  Chart.defaults.color = cssVar('--muted');
+  Chart.defaults.borderColor = cssVar('--border-soft');
+  Chart.defaults.font.family = 'Inter, Segoe UI, system-ui, sans-serif';
+  Chart.defaults.font.size = 12;
+  // Sonlar interfeysdagidek bo'shliq bilan ajratiladi (4 500). Brauzerlarda 'uz' lokali har doim ham
+  // mavjud emas, shuning uchun xuddi shu formatni beruvchi 'ru-RU' ishlatiladi.
+  Chart.defaults.locale = 'ru-RU';
+  Chart.defaults.plugins.legend.labels.usePointStyle = true;
+  Chart.defaults.plugins.legend.labels.boxWidth = 8;
+  Chart.defaults.plugins.legend.labels.color = cssVar('--text-2');
+  Chart.defaults.plugins.tooltip.backgroundColor = '#0b1222';
+  Chart.defaults.plugins.tooltip.padding = 10;
+  Chart.defaults.plugins.tooltip.cornerRadius = 8;
+  Chart.defaults.elements.bar.borderRadius = 6;
+
+  // ---- tablar
+  document.querySelectorAll('.tabs').forEach(tabs => {
+    tabs.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      tabs.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+      document.querySelectorAll('[data-pane-group="' + tabs.dataset.group + '"]').forEach(p => p.classList.toggle('on', p.id === b.dataset.tab));
+    });
+  });
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

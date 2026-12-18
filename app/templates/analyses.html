@@ -1,0 +1,104 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m with context %}
+{% from '_icons.html' import ic %}
+{% block title %}Trafik tahlili{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Trafik tahlili</h1>
+    <p>Tarmoq trafigi yozuvini yuklang. Tizim paketlarni chuqur tahlil qiladi, so'ng qoidalar, sun'iy intellekt va korrelyatsiya yordamida APT hujumi izlarini qidiradi.</p></div>
+</div>
+
+<div class="grid g-21">
+  <form class="card" method="post" enctype="multipart/form-data" id="upForm" data-busy="Tahlil qilinmoqda...">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    {% call m.card_head('upload-cloud', 'blue', 'Yangi tahlil', 'Fayl tahlili bir necha soniyadan bir necha daqiqagacha davom etadi') %}{% endcall %}
+    <div class="field">
+      <label for="nm">Tahlil nomi</label>
+      <input id="nm" name="name" placeholder="Masalan: Buxgalteriya segmenti, 10-mart" maxlength="120">
+    </div>
+    <div class="dropzone mt" id="dz">
+      <div class="ic-tile tone-blue">{{ ic('upload-cloud', 26) }}</div>
+      <div><b>Faylni shu yerga tashlang</b> yoki <span style="color:var(--accent);font-weight:600">kompyuterdan tanlang</span></div>
+      <div class="small mt-s">Maksimal hajm 200 MB</div>
+      <div class="formats">
+        <span class="chip">{{ ic('radar', 13) }} PCAP / PCAPNG</span>
+        <span class="chip">{{ ic('server', 13) }} Zeek conn.log</span>
+        <span class="chip">{{ ic('file-text', 13) }} CSV (CIC-IDS2017)</span>
+      </div>
+      <div class="file-name" id="fname"></div>
+      <input type="file" name="file" accept=".pcap,.pcapng,.cap,.csv,.log,.json" id="file" aria-label="Trafik fayli">
+    </div>
+    <div class="flex mt">
+      <button class="btn primary lg" type="submit">{{ ic('play') }} Tahlilni boshlash</button>
+      <span class="muted small">Tahlildan so'ng natijalar sahifasi avtomatik ochiladi</span>
+    </div>
+  </form>
+
+  <div class="card">
+    {% call m.card_head('database', 'purple', 'Namunaviy datasetlar', "Tizimni sinab ko'rish uchun tayyor trafik") %}{% endcall %}
+    {% for d in demos %}
+    <div class="list-row">
+      <div class="ic-tile {{ 'tone-red' if 'apt' in d else 'tone-green' }}" style="width:38px;height:38px;border-radius:10px">{{ ic('target' if 'apt' in d else 'shield-check', 18) }}</div>
+      <div class="grow">
+        <div style="font-weight:600">{% if 'apt' in d %}APT hujum ssenariysi{% elif 'clean' in d %}Toza korporativ trafik{% else %}{{ d }}{% endif %}</div>
+        <div class="muted small">{% if 'apt' in d %}Ko'p bosqichli hujum va fon trafigi{% elif 'clean' in d %}Yolg'on signallarni tekshirish uchun{% else %}Foydalanuvchi dataseti{% endif %}</div>
+      </div>
+      <form method="post" data-busy="...">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="demo" value="{{ d }}">
+        <input type="hidden" name="name" value="Namoyish: {{ d[5:-4]|replace('_', ' ') }}">
+        <button class="btn sm" type="submit">{{ ic('play', 14) }} Tahlil</button>
+      </form>
+    </div>
+    {% endfor %}
+    <h3 class="mt">Trafikni qanday yozib olish mumkin?</h3>
+    <pre class="code" id="cap">tcpdump -i eth0 -w capture.pcap
+dumpcap -i 1 -a duration:3600 -w capture.pcapng</pre>
+    <p class="muted xs mt-s">CSV uchun majburiy ustunlar: <span class="mono">timestamp, src_ip, dst_ip, dst_port</span></p>
+  </div>
+</div>
+
+<div class="card mt">
+  {% call m.card_head('history', 'gray', 'Tahlillar tarixi', rows|length ~ ' ta tahlil') %}{% endcall %}
+  {% if rows %}
+  <div class="table-wrap">
+  <table class="t">
+    <thead><tr><th>Tahlil</th><th>Sana</th><th>Tahlilchi</th><th class="right">Oqimlar</th><th class="right">Ogohlantirish</th><th style="width:190px">Maks. xavf {{ m.tip('risk') }}</th><th></th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td><a href="{{ url_for('main.analysis', aid=r.id) }}" style="font-weight:600">{{ r.name }}</a><div class="sub-line mono">#{{ r.id }} · {{ r.filename }}</div></td>
+        <td class="muted small">{{ r.created_at }}</td>
+        <td class="small">{{ r.full_name }}</td>
+        <td class="right">{{ r.flows|num }}</td>
+        <td class="right">{% if r.alerts %}<span class="badge sev-high">{{ r.alerts }}</span>{% else %}<span class="badge st-resolved">0</span>{% endif %}</td>
+        <td>{{ m.risk(r.max_risk) }}</td>
+        <td class="right">
+          <div class="flex" style="justify-content:flex-end;gap:6px">
+          <a class="btn sm" href="{{ url_for('main.analysis', aid=r.id) }}">Ochish</a>
+          {% if g.user.role == 'admin' %}
+          <form method="post" action="{{ url_for('main.analysis_delete', aid=r.id) }}" data-confirm="Tahlil va unga tegishli barcha ogohlantirishlar o'chirilsinmi?">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm danger" type="submit" title="O'chirish" aria-label="O'chirish">{{ ic('trash', 14) }}</button>
+          </form>{% endif %}
+          </div>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  {% call m.empty('radar', "Hali tahlillar yo'q", "Yuqoridagi formadan fayl yuklang yoki namunaviy datasetni tahlil qiling.") %}{% endcall %}
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script nonce="{{ csp_nonce }}">
+const dz = document.getElementById('dz'), fi = document.getElementById('file'), fn = document.getElementById('fname');
+const showName = () => { const f = fi.files[0]; fn.textContent = f ? '✓ ' + f.name + ' (' + (f.size / 1048576).toFixed(1) + ' MB)' : ''; };
+['dragenter', 'dragover'].forEach(e => dz.addEventListener(e, ev => { ev.preventDefault(); dz.classList.add('drag'); }));
+['dragleave', 'drop'].forEach(e => dz.addEventListener(e, ev => { ev.preventDefault(); dz.classList.remove('drag'); }));
+dz.addEventListener('drop', ev => { fi.files = ev.dataTransfer.files; showName(); });
+fi.addEventListener('change', showName);
+</script>
+{% endblock %}

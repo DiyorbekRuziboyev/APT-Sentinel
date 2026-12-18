@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m with context %}
+{% from '_icons.html' import ic %}
+{% block title %}Ogohlantirishlar{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Ogohlantirishlar</h1><p>Barcha tahlillar bo'yicha aniqlangan hodisalar. Har birini ko'rib chiqib, holatini belgilang: tekshirilmoqda, bartaraf etildi yoki yolg'on signal.</p></div></div>
+
+<form class="card" method="get">
+  <div class="form-row">
+    <div><label>Daraja</label><select name="severity"><option value="">Barchasi</option>
+      {% for k, v in [('critical','Kritik'),('high','Yuqori'),('medium',"O'rta")] %}<option value="{{ k }}" {{ 'selected' if f.severity == k }}>{{ v }}</option>{% endfor %}</select></div>
+    <div><label>Tahdid turi</label><select name="category"><option value="">Barchasi</option>
+      {% for k, v in LABELS.items() if k != 'BENIGN' %}<option value="{{ k }}" {{ 'selected' if f.category == k }}>{{ v }}</option>{% endfor %}</select></div>
+    <div><label>Holat</label><select name="status"><option value="">Barchasi</option>
+      {% for k, v in STATUS.items() %}<option value="{{ k }}" {{ 'selected' if f.status == k }}>{{ v }}</option>{% endfor %}</select></div>
+    <div><label>Aniqlash manbasi</label><select name="source"><option value="">Barchasi</option>
+      <option value="rule" {{ 'selected' if f.source == 'rule' }}>Qoidalar (DPI)</option><option value="ml" {{ 'selected' if f.source == 'ml' }}>Sun'iy intellekt</option></select></div>
+    <div><label>IP manzil</label><div class="input-ic">{{ ic('search', 16) }}<input name="ip" value="{{ f.ip or '' }}" placeholder="10.10.1.23"></div></div>
+    <div class="flex"><button class="btn primary" type="submit">{{ ic('filter') }} Filtrlash</button><a class="btn ghost" href="{{ url_for('main.alerts') }}">Tozalash</a></div>
+  </div>
+</form>
+
+<div class="card mt">
+  {% call m.card_head('siren', 'orange', 'Natijalar', rows|length ~ ' ta ogohlantirish') %}{% endcall %}
+  {% if rows %}
+  <div class="table-wrap">
+  <table class="t">
+    <thead><tr><th>Daraja</th><th>Tahdid</th><th>Yo'nalish</th><th>MITRE ATT&CK</th><th>Vaqt</th><th>Tahlil</th><th>Holat</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    <tr>
+      <td>{{ m.sev(r.severity) }}<div class="mt-s">{{ m.src(r.source) }}</div></td>
+      <td><b>{{ LABELS.get(r.category, r.category) }}</b><div class="sub-line" style="max-width:380px">{{ r.evidence }}</div></td>
+      <td class="mono small" style="white-space:nowrap">{{ r.src_ip }}<div class="sub-line">→ {{ r.dst_ip }}</div></td>
+      <td class="small">{{ r.technique }}</td>
+      <td class="mono muted xs" style="white-space:nowrap">{{ r.first_seen }}</td>
+      <td><a class="chip" href="{{ url_for('main.analysis', aid=r.analysis_id) }}">#{{ r.analysis_id }}</a></td>
+      <td>{{ m.status_select(r) }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  {% call m.empty('search', 'Mos ogohlantirishlar topilmadi', "Filtr shartlarini o'zgartirib ko'ring yoki yangi tahlil o'tkazing.") %}{% endcall %}
+  {% endif %}
+</div>
+{% endblock %}

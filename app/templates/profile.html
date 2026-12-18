@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m with context %}
+{% from '_icons.html' import ic %}
+{% block title %}Profil{% endblock %}
+{% block crumb %}Profil{% endblock %}
+{% block content %}
+{% set fn = (g.user.full_name or g.user.username).split() %}
+<div class="page-head"><div class="flex" style="gap:16px">
+  <span class="avatar" style="width:56px;height:56px;border-radius:16px;font-size:20px">{{ fn[0][:1]|upper }}{{ fn[1][:1]|upper if fn|length > 1 }}</span>
+  <div><h1>{{ g.user.full_name or g.user.username }}</h1>
+    <p class="flex" style="gap:8px;margin-top:6px"><span class="chip mono">{{ ic('user', 13) }} {{ g.user.username }}</span>
+      <span class="badge {{ 'sev-high' if g.user.role == 'admin' else 'src-rule' }}">{{ 'Administrator' if g.user.role == 'admin' else 'SOC tahlilchisi' }}</span></p></div>
+</div></div>
+<form class="card" method="post" style="max-width:480px">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  {% call m.card_head('key', 'yellow', "Parolni o'zgartirish", "Kamida 8 belgi, harflar va raqamlar aralashmasi") %}{% endcall %}
+  <div class="field"><label>Joriy parol</label><div class="input-ic">{{ ic('lock', 16) }}<input type="password" name="old" required autocomplete="current-password"></div></div>
+  <div class="field"><label>Yangi parol</label><div class="input-ic">{{ ic('key', 16) }}<input type="password" name="new" required minlength="8" autocomplete="new-password"></div></div>
+  <div class="field"><label>Yangi parolni takrorlang</label><div class="input-ic">{{ ic('key', 16) }}<input type="password" name="repeat" required minlength="8" autocomplete="new-password"></div></div>
+  <button class="btn primary mt" type="submit">{{ ic('check-circle') }} Saqlash</button>
+</form>
+{% endblock %}

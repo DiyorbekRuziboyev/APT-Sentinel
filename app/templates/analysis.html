@@ -1,0 +1,165 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m with context %}
+{% from '_icons.html' import ic %}
+{% block title %}Tahlil #{{ a.id }}{% endblock %}
+{% block crumb %}Trafik tahlili / #{{ a.id }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <a class="small muted flex" style="gap:6px;margin-bottom:8px" href="{{ url_for('main.analyses') }}">{{ ic('arrow-left', 14) }} Barcha tahlillar</a>
+    <h1>{{ a.name }}</h1>
+    <p class="flex" style="gap:8px">
+      <span class="chip">{{ ic('file-text', 13) }} {{ a.filename }}</span>
+      <span class="chip">{{ ic('clock', 13) }} {{ s.period[0] }} — {{ s.period[1] }}</span>
+    </p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="{{ url_for('main.export_alerts', aid=a.id, fmt='csv') }}" title="Excel uchun">{{ ic('download') }} CSV</a>
+    <a class="btn" href="{{ url_for('main.export_alerts', aid=a.id, fmt='json') }}" title="JSON Lines - Splunk/ELK/Wazuh uchun">{{ ic('download') }} SIEM</a>
+    <a class="btn" href="{{ url_for('main.blocklist', aid=a.id) }}">{{ ic('ban') }} Bloklash ro'yxati</a>
+    <a class="btn primary" href="{{ url_for('main.report', aid=a.id) }}">{{ ic('file-text') }} PDF hisobot</a>
+  </div>
+</div>
+
+{% set apt_n = incidents|selectattr('is_apt')|list|length %}
+{% if apt_n %}
+<div class="banner">
+  <div class="ic-tile tone-red">{{ ic('shield-alert', 22) }}</div>
+  <div><h2>Diqqat: {{ apt_n }} ta xostda APT hujumi belgilari aniqlandi</h2>
+    <p>Ko'p bosqichli faollik kuzatildi. Insidentlarni ko'rib chiqing va "Oldini olish choralari" bo'limidagi tavsiyalarni bajaring.</p></div>
+</div>
+{% elif not alerts %}
+<div class="banner ok">
+  <div class="ic-tile tone-green">{{ ic('shield-check', 22) }}</div>
+  <div><h2>Tahdid aniqlanmadi</h2><p>Tahlil qilingan trafikda hujum belgilari topilmadi.</p></div>
+</div>
+{% endif %}
+
+<div class="grid g-4">
+  {{ m.kpi('activity', 'cyan', 'Oqimlar', s.flows|num, (s.bytes|bytes) ~ ' · ' ~ s.hosts ~ ' ta xost' ~ ((' · ' ~ (s.allowlisted|num) ~ ' ishonchli') if s.allowlisted else ''), 'flows', 'accent') }}
+  {{ m.kpi('siren', 'orange', 'Ogohlantirishlar', alerts|length, s.rule_alerts ~ ' ta qoida · ' ~ s.ml_alerts ~ ' ta AI', '', 'high') }}
+  {{ m.kpi('target', 'red', 'Insidentlar / APT', incidents|length ~ ' / ' ~ apt_n, 'xostlar bo\'yicha korrelyatsiya', 'apt', 'critical') }}
+  {{ m.kpi('sparkles', 'purple', 'Anomal oqimlar', s.anomalies|num, 'tahlil vaqti ' ~ s.elapsed ~ ' s', 'anomaly') }}
+</div>
+
+<div class="grid g-21 mt">
+  <div class="card">{% call m.card_head('bar-chart', 'blue', "Vaqt bo'yicha trafik va ogohlantirishlar") %}{% endcall %}<div class="chart-box"><canvas id="tl" role="img" aria-label="Trafik dinamikasi"></canvas></div></div>
+  <div class="card">{% call m.card_head('pie-chart', 'purple', 'Protokollar') %}{% endcall %}<div class="chart-box"><canvas id="proto" role="img" aria-label="Protokollar"></canvas></div></div>
+</div>
+<div class="grid g-2 mt">
+  <div class="card">{% call m.card_head('server', 'cyan', "Eng ko'p ishlatilgan portlar") %}{% endcall %}<div class="chart-box"><canvas id="ports" role="img" aria-label="Portlar"></canvas></div></div>
+  <div class="card">{% call m.card_head('network', 'purple', 'Eng faol xostlar', 'Yuborilgan va qabul qilingan trafik hajmi') %}{% endcall %}<div class="chart-box"><canvas id="talk" role="img" aria-label="Faol xostlar"></canvas></div></div>
+</div>
+
+<div class="card mt">
+  <div class="tabs" data-group="res" role="tablist">
+    <button class="on" data-tab="p-inc">{{ ic('target', 16) }} Insidentlar <span class="n">{{ incidents|length }}</span></button>
+    <button data-tab="p-al">{{ ic('siren', 16) }} Ogohlantirishlar <span class="n">{{ alerts|length }}</span></button>
+    <button data-tab="p-resp">{{ ic('shield-check', 16) }} Oldini olish choralari</button>
+  </div>
+
+  <div class="tab-pane on" id="p-inc" data-pane-group="res">
+    <p class="muted small" style="margin:-4px 0 14px">Har bir insident - bitta ichki xost atrofida birlashtirilgan ogohlantirishlar. Qizil bosqichlar shu xostda kuzatilgan hujum bosqichlarini bildiradi. {{ m.tip('killchain') }}</p>
+    {% for i in incidents %}
+    <div class="card sub" style="margin-bottom:12px">
+      <div class="flex" style="gap:16px;align-items:center">
+        {{ m.risk_ring(i.risk) }}
+        <div style="flex:1;min-width:220px">
+          <div class="flex" style="gap:8px">
+            <a class="mono" style="font-size:16px;font-weight:600" href="{{ url_for('main.incident', iid=i.id) }}">{{ i.host }}</a>
+            {{ m.sev(i.level) }}
+            {% if i.is_apt %}<span class="badge sev-critical">{{ ic('target', 12) }} APT kampaniyasi</span>{% endif %}
+            {% if i.confirmed_by_ml %}<span class="badge src-ml">{{ ic('sparkles', 12) }} AI tasdiqladi</span>{% endif %}
+          </div>
+          <div class="muted small" style="margin-top:4px">{{ i.alert_count }} ta ogohlantirish · {{ i.first_seen }} — {{ i.last_seen }}</div>
+        </div>
+        <a class="btn sm" href="{{ url_for('main.incident', iid=i.id) }}">Hujum xronologiyasi {{ ic('chevron-right', 14) }}</a>
+      </div>
+      <div class="mt">{{ m.killchain(i.stages) }}</div>
+    </div>
+    {% else %}
+    {% call m.empty('shield-check', "Insidentlar yo'q", "Korrelyatsiya qilinadigan shubhali faollik topilmadi.", 'green') %}{% endcall %}
+    {% endfor %}
+  </div>
+
+  <div class="tab-pane" id="p-al" data-pane-group="res">
+    {% if alerts %}
+    <div class="table-wrap">
+    <table class="t">
+      <thead><tr><th>Daraja</th><th>Tahdid</th><th>Yo'nalish</th><th>Dalillar</th><th>MITRE ATT&CK</th><th>Holat</th></tr></thead>
+      <tbody>
+      {% for r in alerts %}
+      <tr>
+        <td>{{ m.sev(r.severity) }}<div class="mt-s">{{ m.src(r.source) }}</div></td>
+        <td><b>{{ LABELS.get(r.category, r.category) }}</b><div class="sub-line">{{ r.rule }} · ball {{ '%.2f'|format(r.score) }}</div></td>
+        <td class="mono small" style="white-space:nowrap">{{ r.src_ip }}<div class="sub-line">→ {{ r.dst_ip }}</div></td>
+        <td class="small" style="max-width:380px">{{ r.evidence }}<div class="sub-line mono">{{ r.first_seen }} · {{ r.flow_count }} oqim</div></td>
+        <td class="small">{{ r.technique }}<div class="sub-line">{{ r.tactic }}</div></td>
+        <td>{{ m.status_select(r) }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}
+    {% call m.empty('check-circle', "Ogohlantirishlar yo'q", 'Hech qanday qoida yoki AI modeli ishga tushmadi.', 'green') %}{% endcall %}
+    {% endif %}
+  </div>
+
+  <div class="tab-pane" id="p-resp" data-pane-group="res">
+    <div class="grid g-2">
+      <div>
+        <h3>Tavsiya etilgan choralar</h3>
+        <ul class="recs">{% for cat, r in recs %}<li>{{ ic('check-circle', 17) }}<div>{{ r }} <span class="badge sev-low" style="margin-left:4px">{{ LABELS.get(cat, cat) }}</span></div></li>
+        {% else %}<li class="muted">Choralar talab etilmaydi.</li>{% endfor %}</ul>
+        {% if blocks.isolate %}
+        <h3 class="mt">Izolyatsiya qilinadigan xostlar</h3>
+        <div class="flex">{% for h in blocks.isolate %}<span class="chip mono">{{ ic('network', 13) }} {{ h }}</span>{% endfor %}</div>
+        {% endif %}
+      </div>
+      <div>
+        <h3>Xavfsizlik devori qoidalari</h3>
+        {% if blocks.ips or blocks.domains %}
+        <div class="tabs mini" data-group="fw">
+          <button class="on" data-tab="fw1">iptables</button><button data-tab="fw2">Windows</button><button data-tab="fw3">pfSense</button><button data-tab="fw4">DNS sinkhole</button>
+        </div>
+        <pre class="code tab-pane on" id="fw1" data-pane-group="fw">{{ blocks.iptables or "# IP manzillar yo'q" }}</pre>
+        <pre class="code tab-pane" id="fw2" data-pane-group="fw">{{ blocks.windows or "# IP manzillar yo'q" }}</pre>
+        <pre class="code tab-pane" id="fw3" data-pane-group="fw">{{ blocks.pfsense }}</pre>
+        <pre class="code tab-pane" id="fw4" data-pane-group="fw">{{ blocks.dns_sinkhole or "# Domenlar yo'q" }}</pre>
+        <div class="flex mt-s between"><span class="muted xs">{{ ic('info', 13) }} Qoidalarni administrator tekshirgandan so'ng qo'llang.</span>
+          <a class="btn sm" href="{{ url_for('main.blocklist', aid=a.id) }}">{{ ic('download', 14) }} Yuklab olish</a></div>
+        {% else %}
+        {% call m.empty('shield-check', "Bloklash talab etilmaydi", "Bloklanadigan tashqi manzillar aniqlanmadi.", 'green') %}{% endcall %}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ csp_nonce }}">
+const s = {{ s|tojson }};
+const PAL = ['#3b82f6', '#22d3ee', '#a855f7', '#f97316', '#eab308', '#22c55e', '#f04438', '#64748b'];
+const ctx = document.getElementById('tl').getContext('2d');
+const grad = ctx.createLinearGradient(0, 0, 0, 260); grad.addColorStop(0, 'rgba(59,130,246,.35)'); grad.addColorStop(1, 'rgba(59,130,246,0)');
+new Chart(ctx, {
+  data: { labels: s.timeline.labels, datasets: [
+    { type: 'line', label: 'Oqimlar', data: s.timeline.flows, borderColor: '#3b82f6', backgroundColor: grad, fill: true, tension: .35, pointRadius: 0, borderWidth: 2, yAxisID: 'y' },
+    { type: 'bar', label: 'Ogohlantirishlar', data: s.timeline.alerts, backgroundColor: '#f04438', yAxisID: 'y1' } ]},
+  options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { position: 'top', align: 'end' } },
+    scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 12 } }, y: { beginAtZero: true },
+              y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, ticks: { precision: 0 } } } }
+});
+new Chart(document.getElementById('proto'), { type: 'doughnut',
+  data: { labels: Object.keys(s.protocols), datasets: [{ data: Object.values(s.protocols), backgroundColor: PAL, borderColor: cssVar('--panel'), borderWidth: 3, hoverOffset: 6 }] },
+  options: { maintainAspectRatio: false, cutout: '68%', plugins: { legend: { position: 'bottom' } } } });
+new Chart(document.getElementById('ports'), { type: 'bar',
+  data: { labels: Object.keys(s.top_ports).map(p => ':' + p), datasets: [{ label: 'Oqimlar', data: Object.values(s.top_ports), backgroundColor: '#22d3ee', maxBarThickness: 42 }] },
+  options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } } } } });
+new Chart(document.getElementById('talk'), { type: 'bar',
+  data: { labels: Object.keys(s.top_talkers), datasets: [{ label: 'MB', data: Object.values(s.top_talkers).map(v => +(v / 1048576).toFixed(1)), backgroundColor: '#a855f7', maxBarThickness: 22 }] },
+  options: { indexAxis: 'y', maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: 'MB' } }, y: { grid: { display: false } } } } });
+</script>
+{% endblock %}

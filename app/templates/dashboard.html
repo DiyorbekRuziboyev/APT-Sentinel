@@ -1,0 +1,107 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as m with context %}
+{% from '_icons.html' import ic %}
+{% block title %}Boshqaruv paneli{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Boshqaruv paneli</h1>
+    <p>Xush kelibsiz, {{ g.user.full_name or g.user.username }}. Bu yerda tarmoq xavfsizligi holati: aniqlangan tahdidlar, xavfli xostlar va sun'iy intellekt ko'rsatkichlari jamlangan.</p>
+  </div>
+  {% if last %}<div class="actions"><a class="btn" href="{{ url_for('main.analysis', aid=last.id) }}">{{ ic('file-text') }} So'nggi tahlil</a></div>{% endif %}
+</div>
+
+<div class="grid g-4">
+  {{ m.kpi('activity', 'cyan', 'Tahlil qilingan oqimlar', totals.flows|num, totals.n ~ ' ta tahlil sessiyasi', 'flows', 'accent') }}
+  {{ m.kpi('target', 'red', 'APT kampaniyalari', apt, '3 va undan ortiq bosqichli hujum zanjirlari', 'apt', 'critical') }}
+  {{ m.kpi('siren', 'orange', 'Ogohlantirishlar', stats.total or 0, (stats.critical or 0) ~ " kritik · " ~ (stats.new_cnt or 0) ~ " ta ko'rib chiqilmagan", '', 'high') }}
+  {{ m.kpi('cpu', 'green', 'AI model aniqligi', ('%.2f'|format(model.rf.accuracy * 100) ~ '%') if model else '—', ('Random Forest · F1 ' ~ '%.3f'|format(model.rf.f1)) if model else "Model o'qitilmagan", 'ml', 'ok') }}
+</div>
+
+{% if last %}
+<div class="grid g-21 mt">
+  <div class="card">
+    {% call m.card_head('bar-chart', 'blue', "Trafik va ogohlantirishlar dinamikasi", "So'nggi tahlil: " ~ last.name) %}{% endcall %}
+    <div class="chart-box"><canvas id="tl" aria-label="Trafik dinamikasi grafigi" role="img"></canvas></div>
+  </div>
+  <div class="card">
+    {% call m.card_head('pie-chart', 'purple', 'Tahdid toifalari', "Barcha tahlillar bo'yicha") %}{% endcall %}
+    {% if by_cat %}<div class="chart-box"><canvas id="cat" aria-label="Tahdid toifalari diagrammasi" role="img"></canvas></div>
+    {% else %}{% call m.empty('shield-check', "Tahdidlar yo'q", 'Hozircha birorta ham tahdid aniqlanmagan.', 'green') %}{% endcall %}{% endif %}
+  </div>
+</div>
+
+<div class="grid g-2 mt">
+  <div class="card">
+    {% call m.card_head('target', 'red', 'Eng xavfli xostlar', 'Korrelyatsiya natijasi, barcha tahlillar', 'risk') %}{% endcall %}
+    {% for i in incidents %}
+    <div class="list-row">
+      {{ m.risk_ring(i.risk) }}
+      <div class="grow">
+        <div class="flex" style="gap:8px"><a class="mono" style="font-size:14px;font-weight:600" href="{{ url_for('main.incident', iid=i.id) }}">{{ i.host }}</a>
+          {% if i.is_apt %}<span class="badge sev-critical">{{ ic('target', 12) }} APT</span>{% endif %}</div>
+        <div class="muted small">{{ i.stages|length }}/5 Kill Chain bosqichi · {{ i.alert_count }} ogohlantirish</div>
+      </div>
+      <a class="btn sm ghost" href="{{ url_for('main.incident', iid=i.id) }}">Batafsil {{ ic('chevron-right', 14) }}</a>
+    </div>
+    {% else %}
+    {% call m.empty('shield-check', "Xavfli xostlar yo'q", 'Tahlil qilingan trafikda korrelyatsiya qilingan insidentlar topilmadi.', 'green') %}{% endcall %}
+    {% endfor %}
+  </div>
+  <div class="card">
+    {% call m.card_head('siren', 'orange', "So'nggi ogohlantirishlar", 'Eng yangi 8 ta hodisa') %}<a class="btn sm ghost" href="{{ url_for('main.alerts') }}">Barchasi {{ ic('chevron-right', 14) }}</a>{% endcall %}
+    {% for a in recent %}
+    <div class="list-row">
+      <div class="ic-tile tone-{{ {'critical': 'red', 'high': 'orange', 'medium': 'yellow'}.get(a.severity, 'gray') }}" style="width:36px;height:36px;border-radius:10px">{{ ic(m.CAT_ICON.get(a.category, 'alert'), 17) }}</div>
+      <div class="grow">
+        <div style="font-weight:600">{{ LABELS.get(a.category, a.category) }}</div>
+        <div class="muted small mono"><a href="{{ url_for('main.analysis', aid=a.analysis_id) }}">{{ a.src_ip }}</a> → {{ a.dst_ip }}</div>
+      </div>
+      <div class="right">{{ m.sev(a.severity) }}<div class="mt-s">{{ m.src(a.source) }}</div></div>
+    </div>
+    {% else %}
+    {% call m.empty('check-circle', "Ogohlantirishlar yo'q", "Yangi hodisalar paydo bo'lsa, shu yerda ko'rinadi.", 'green') %}{% endcall %}
+    {% endfor %}
+  </div>
+</div>
+{% else %}
+<div class="card mt">
+  {% call m.empty('radar', 'Birinchi tahlilni boshlang', "Tizim tarmoq trafigi yozuvini tahlil qilib, APT hujumining izlarini qidiradi. Quyidagi 3 qadamni bajaring:") %}{% endcall %}
+  <div class="steps">
+    <div class="step"><div class="num">1</div><b>Trafikni yozib oling</b><p>Wireshark yoki <span class="mono">tcpdump</span> yordamida PCAP fayl yarating yoki Zeek <span class="mono">conn.log</span> jurnalini oling.</p></div>
+    <div class="step"><div class="num">2</div><b>Faylni yuklang</b><p>"Trafik tahlili" sahifasida faylni yuklang yoki tayyor namunaviy APT ssenariysini tanlang.</p></div>
+    <div class="step"><div class="num">3</div><b>Natijani ko'ring</b><p>Hujum zanjiri, xavfli xostlar, firewall qoidalari va PDF hisobot avtomatik tayyorlanadi.</p></div>
+  </div>
+  <div class="center mt"><a class="btn primary lg" href="{{ url_for('main.analyses') }}">{{ ic('play') }} Tahlilni boshlash</a></div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if last %}
+<script nonce="{{ csp_nonce }}">
+const tl = {{ summary.timeline|tojson }};
+const ctx = document.getElementById('tl').getContext('2d');
+const grad = ctx.createLinearGradient(0, 0, 0, 260); grad.addColorStop(0, 'rgba(59,130,246,.35)'); grad.addColorStop(1, 'rgba(59,130,246,0)');
+new Chart(ctx, {
+  data: { labels: tl.labels, datasets: [
+    { type: 'line', label: 'Oqimlar', data: tl.flows, borderColor: '#3b82f6', backgroundColor: grad, fill: true, tension: .35, pointRadius: 0, borderWidth: 2, yAxisID: 'y' },
+    { type: 'bar', label: 'Ogohlantirishlar', data: tl.alerts, backgroundColor: '#f04438', yAxisID: 'y1', barPercentage: .7 } ]},
+  options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+    plugins: { legend: { position: 'top', align: 'end' } },
+    scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 12 } },
+              y: { beginAtZero: true },
+              y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, ticks: { precision: 0 } } } }
+});
+{% if by_cat %}
+const cats = {{ by_cat|tojson }}, labels = {{ LABELS|tojson }};
+new Chart(document.getElementById('cat'), {
+  type: 'doughnut',
+  data: { labels: Object.keys(cats).map(k => labels[k] || k), datasets: [{ data: Object.values(cats),
+    backgroundColor: ['#f04438', '#f97316', '#eab308', '#a855f7', '#22d3ee', '#3b82f6'], borderColor: cssVar('--panel'), borderWidth: 3, hoverOffset: 6 }] },
+  options: { maintainAspectRatio: false, cutout: '68%', plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } } }
+});
+{% endif %}
+</script>
+{% endif %}
+{% endblock %}

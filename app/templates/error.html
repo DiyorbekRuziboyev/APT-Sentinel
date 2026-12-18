@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% from '_icons.html' import ic, logo %}
+{% block title %}Xatolik {{ e.code }}{% endblock %}
+{% block crumb %}Xatolik {{ e.code }}{% endblock %}
+{% macro body() %}
+{% set INFO = {
+  400: ('alert', 'yellow', "So'rov noto'g'ri", "So'rov noto'g'ri yoki sahifa eskirgan. Sahifani yangilab, qayta urinib ko'ring."),
+  403: ('lock', 'red', "Ruxsat yo'q", "Bu sahifaga kirish huquqingiz yo'q."),
+  404: ('search', 'blue', 'Sahifa topilmadi', "So'ralgan sahifa mavjud emas yoki o'chirilgan."),
+  405: ('ban', 'yellow', 'Amal bajarilmaydi', 'Bu amal ushbu usulda bajarilmaydi.'),
+  413: ('upload', 'orange', 'Fayl juda katta', 'Fayl hajmi juda katta (maksimal 200 MB).'),
+  500: ('x-circle', 'red', 'Ichki xatolik', 'Serverda ichki xatolik yuz berdi. Hodisa jurnalga yozildi.'),
+} %}
+{% set i = INFO.get(e.code, ('alert', 'gray', 'Xatolik', e.description)) %}
+<div class="card" style="max-width:520px;margin:8vh auto;text-align:center;padding:40px 28px">
+  <div class="ic-tile tone-{{ i[1] }}" style="margin:0 auto 18px;width:64px;height:64px;border-radius:18px">{{ ic(i[0], 30) }}</div>
+  <div class="faint mono" style="font-size:13px">XATOLIK {{ e.code }}</div>
+  <h1 style="margin:6px 0 8px">{{ i[2] }}</h1>
+  <p class="muted">{{ i[3] }}</p>
+  <a class="btn primary mt" href="{{ url_for('main.dashboard') }}">{{ ic('dashboard') }} Bosh sahifaga</a>
+</div>
+{% endmacro %}
+{% block content %}{{ body() }}{% endblock %}
+{% block bare %}<div style="padding:16px">{{ body() }}</div>{% endblock %}

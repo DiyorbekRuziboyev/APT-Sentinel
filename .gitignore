@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+# lokal baza, maxfiy kalit, yuklangan fayllar
+instance/
+# birinchi ishga tushirishda qayta yaratiladi
+data/
+models/
+*.pcap
+*.pcapng

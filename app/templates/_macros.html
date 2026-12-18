@@ -1,0 +1,83 @@
+{% from '_icons.html' import ic %}
+{% set SEV_UZ = {'critical': 'Kritik', 'high': 'Yuqori', 'medium': "O'rta", 'low': 'Past'} %}
+
+{#- Atamalar lug'ati: interfeysda "?" belgisi ustiga kelganda ko'rsatiladi -#}
+{% set GLOSSARY = {
+  'flows': "Oqim (flow) - ikki qurilma o'rtasidagi bitta tarmoq ulanishi: kim, kimga, qaysi port orqali, qancha ma'lumot yubordi.",
+  'apt': "APT (Advanced Persistent Threat) - tarmoqda uzoq vaqt yashirin qoladigan, bosqichma-bosqich harakat qiladigan maqsadli hujum.",
+  'killchain': "Cyber Kill Chain - hujum bosqichlari: razvedka, kirib olish, boshqaruv kanali (C2), ichki tarmoqda tarqalish va ma'lumot sizdirish. Bitta xostda 3+ bosqich - APT belgisi.",
+  'risk': "Xavf bali (0-100): eng og'ir ogohlantirish, qamrab olingan bosqichlar soni, ML tasdig'i va bosqichlar ketma-ketligi asosida hisoblanadi.",
+  'anomaly': "Isolation Forest modeli faqat normal trafikda o'qitilgan; undan keskin farq qiladigan oqimlar 'anomal' deb belgilanadi - noma'lum hujumlarni topish uchun.",
+  'ml': "Random Forest modeli oqimni 6 toifadan biriga ajratadi. Qoidalar bilan bir xil natija chiqsa, ishonchlilik oshadi.",
+  'beacon': "Beaconing - zararlangan kompyuterning hujumchi serveriga muntazam, bir xil oraliqda 'men shu yerdaman' deb murojaat qilishi.",
+  'ioc': "IoC (Indicator of Compromise) - ma'lum zararli IP manzil, domen yoki JA3 barmoq izi. Trafik shu ro'yxat bilan solishtiriladi.",
+  'allow': "Ishonchli ro'yxat (allowlist) - tahlildan chiqariladigan manzillar. Yolg'on signallarni kamaytirish uchun.",
+  'ja3': "JA3 - TLS ulanishni boshlagan dasturning barmoq izi. Zararli dastur server manzilini almashtirsa ham, JA3 odatda o'zgarmaydi.",
+  'precision': "Precision - tizim 'hujum' degan holatlarning qanchasi haqiqatan hujum ekanligi (yolg'on signallar kamligi).",
+  'recall': "Recall - haqiqiy hujumlarning qanchasi topilganligi (o'tkazib yuborilmaganligi).",
+  'f1': "F1-score - precision va recall'ning garmonik o'rtachasi; model sifatining umumiy ko'rsatkichi.",
+  'cm': "Chalkashlik matritsasi: qator - haqiqiy toifa, ustun - model bashorati. Diagonal - to'g'ri javoblar.",
+  'fi': "Xususiyatlar ahamiyati - model qaror qabul qilishda qaysi tarmoq ko'rsatkichiga ko'proq tayanishi.",
+} %}
+
+{% macro tip(key_or_text) -%}
+<span class="tip" tabindex="0" data-tip="{{ GLOSSARY.get(key_or_text, key_or_text) }}">{{ ic('help', 15) }}</span>
+{%- endmacro %}
+
+{% macro sev(s) -%}<span class="badge sev-{{ s }}"><span class="dot"></span>{{ SEV_UZ.get(s, s) }}</span>{%- endmacro %}
+
+{% macro src(s) -%}
+<span class="badge src-{{ s }}">{{ ic('list-check' if s == 'rule' else 'sparkles', 12) }}{{ 'Qoida' if s == 'rule' else 'AI' }}</span>
+{%- endmacro %}
+
+{% macro status(s) -%}<span class="badge st-{{ s }}">{{ STATUS[s] }}</span>{%- endmacro %}
+
+{% macro risk_color(v) -%}{{ 'var(--critical)' if v >= 80 else 'var(--high)' if v >= 60 else 'var(--medium)' if v >= 35 else 'var(--low)' }}{%- endmacro %}
+
+{% macro risk(v) -%}
+<div class="risk"><div class="risk-bar"><span style="width:{{ v }}%;background:{{ risk_color(v) }}"></span></div><span class="risk-num" style="color:{{ risk_color(v) }}">{{ v }}</span></div>
+{%- endmacro %}
+
+{% macro risk_ring(v) -%}
+<div class="risk-ring" style="background:conic-gradient({{ risk_color(v) }} {{ v }}%, var(--track) 0)" title="Xavf bali: {{ v }}/100"><span style="color:{{ risk_color(v) }}">{{ v }}</span></div>
+{%- endmacro %}
+
+{% set KC_STEPS = [(1, 'Razvedka', 'eye'), (2, 'Kirib olish', 'door'), (3, 'C2 kanal', 'tower'), (4, 'Tarqalish', 'arrows'), (5, 'Sizdirish', 'upload')] %}
+{% set CAT_ICON = {'RECON': 'eye', 'C2_BEACON': 'tower', 'DNS_TUNNEL': 'globe', 'LATERAL': 'arrows', 'EXFIL': 'upload'} %}
+
+{% macro killchain(stages) -%}
+<div class="killchain">
+  {% for n, name, icon in KC_STEPS %}
+  <div class="kc-step {{ 'on' if n in stages }}" title="{{ n }}-bosqich: {{ name }}">{{ ic(icon) }}<b>{{ n }}-BOSQICH</b>{{ name }}</div>
+  {% endfor %}
+</div>
+{%- endmacro %}
+
+{% macro kpi(icon, tone, label, value, hint='', help='', cls='') -%}
+<div class="card kpi {{ cls }}">
+  <div class="ic-tile tone-{{ tone }}">{{ ic(icon, 20) }}</div>
+  <div><div class="label">{{ label }}{% if help %} {{ tip(help) }}{% endif %}</div><div class="value">{{ value }}</div>{% if hint %}<div class="hint">{{ hint }}</div>{% endif %}</div>
+</div>
+{%- endmacro %}
+
+{% macro card_head(icon, tone, title, sub='', help='') -%}
+<div class="card-head">
+  <div class="ic-tile tone-{{ tone }}">{{ ic(icon, 17) }}</div>
+  <div><h2>{{ title }}{% if help %} {{ tip(help) }}{% endif %}</h2>{% if sub %}<div class="sub-t">{{ sub }}</div>{% endif %}</div>
+  <div class="spacer"></div>
+  {{ caller() if caller }}
+</div>
+{%- endmacro %}
+
+{% macro empty(icon, title, text, tone='blue') -%}
+<div class="empty"><div class="ic-tile tone-{{ tone }}">{{ ic(icon, 24) }}</div><h2>{{ title }}</h2><p>{{ text }}</p>{{ caller() if caller }}</div>
+{%- endmacro %}
+
+{% macro status_select(r) -%}
+<form method="post" action="{{ url_for('main.alert_status', alid=r.id) }}">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  <select name="status" data-autosubmit aria-label="Ogohlantirish holati">
+    {% for k, v in STATUS.items() %}<option value="{{ k }}" {{ 'selected' if r.status == k }}>{{ v }}</option>{% endfor %}
+  </select>
+</form>
+{%- endmacro %}
